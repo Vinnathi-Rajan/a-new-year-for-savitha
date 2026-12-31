@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, Heart, Music2, Sparkles } from "lucide-react";
 
-import { AudioPlayer, type AudioPlayerHandle } from "@/components/keepsake/AudioPlayer";
+import { AudioPlayer, FloatingAudioBar } from "@/components/keepsake/AudioPlayer";
 import { MemoryGallery } from "@/components/keepsake/MemoryGallery";
 import { Reveal } from "@/components/keepsake/Reveal";
+import { useKeepsakeAudio } from "@/hooks/use-keepsake-audio";
 import {
   audioTracks,
   letterParagraphs,
   letterSalutation,
   littleThings,
-  type AudioTrackId,
+  memories,
 } from "@/lib/keepsake-data";
 
 export const Route = createFileRoute("/")({
@@ -66,30 +67,24 @@ function SectionIntro({
 }
 
 function Index() {
-  const playersRef = useRef<Partial<Record<AudioTrackId, HTMLAudioElement>>>({});
-  const galleryPlayerRef = useRef<AudioPlayerHandle>(null);
-
-  const registerPlayer = useCallback((id: AudioTrackId, element: HTMLAudioElement | null) => {
-    if (element) {
-      playersRef.current[id] = element;
-    } else {
-      delete playersRef.current[id];
-    }
-  }, []);
-
-  const handlePlaybackStart = useCallback((id: AudioTrackId) => {
-    (Object.keys(playersRef.current) as AudioTrackId[]).forEach((playerId) => {
-      if (playerId !== id) playersRef.current[playerId]?.pause();
-    });
-  }, []);
+  const gallerySectionRef = useRef<HTMLElement>(null);
+  const {
+    activeTrack,
+    isPlaying,
+    hasStarted,
+    volume,
+    errors,
+    registerPlayer,
+    playTrack,
+    toggleTrack,
+    toggleActive,
+    setVolume,
+    reportError,
+  } = useKeepsakeAudio({ gallerySectionRef });
 
   const handleGalleryCta = () => {
-    if (audioTracks["gallery"].src) {
-      galleryPlayerRef.current?.play();
-      return;
-    }
-
-    document.getElementById("gallery-audio")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("memories")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    playTrack("gallery");
   };
 
   return (
@@ -147,7 +142,7 @@ function Index() {
                 <div className="postcard-inner">
                   <div className="postcard-topline">
                     <span>FOR MY FAVOURITE PERSON</span>
-                    <span>2026</span>
+                    <span>2027</span>
                   </div>
                   <div className="postcard-center">
                     <span className="postcard-initial">S</span>
@@ -221,7 +216,13 @@ function Index() {
                 title="A little music for this letter"
                 fileName={audioTracks["wishes"].fileName}
                 src={audioTracks["wishes"].src}
-                onPlaybackStart={handlePlaybackStart}
+                isActive={activeTrack === "wishes"}
+                isPlaying={isPlaying}
+                volume={volume}
+                hasError={Boolean(errors.wishes)}
+                onTogglePlay={toggleTrack}
+                onVolumeChange={setVolume}
+                onError={reportError}
                 registerPlayer={registerPlayer}
               />
               <p className="audio-note">Press play only if you’d like a little company while you read.</p>
@@ -304,24 +305,29 @@ function Index() {
           </div>
         </section>
 
-        <section className="section memories-section" id="memories" aria-labelledby="memories-title">
+        <section className="section memories-section" id="memories" ref={gallerySectionRef} aria-labelledby="memories-title">
           <Reveal>
             <div className="gallery-heading-row">
               <SectionIntro titleId="memories-title" number="04" eyebrow="Memories" title="A little gallery of us.">
-                Thirty little places for the moments that made us, us. Your photographs will be added here, each one with its own place in our story.
+                Twenty-seven little places for the moments that made us, us — each photograph with its own place in our story.
               </SectionIntro>
-              <span className="gallery-count">30<br /><span>memory slots</span></span>
+              <span className="gallery-count">{memories.length}<br /><span>memories</span></span>
               </div>
           </Reveal>
 
           <Reveal delay={100}>
             <AudioPlayer
-              ref={galleryPlayerRef}
               id="gallery"
               title="For all the memories still to come"
               fileName={audioTracks["gallery"].fileName}
               src={audioTracks["gallery"].src}
-              onPlaybackStart={handlePlaybackStart}
+              isActive={activeTrack === "gallery"}
+              isPlaying={isPlaying}
+              volume={volume}
+              hasError={Boolean(errors.gallery)}
+              onTogglePlay={toggleTrack}
+              onVolumeChange={setVolume}
+              onError={reportError}
               registerPlayer={registerPlayer}
             />
           </Reveal>
@@ -349,10 +355,19 @@ function Index() {
                 Play the gallery song
               </button>
             </div>
-            <p className="closing-audio-note">The gallery song will be added with your photographs.</p>
+            <p className="closing-audio-note">Scroll through the gallery to hear the gallery song.</p>
           </Reveal>
         </section>
       </main>
+
+      <FloatingAudioBar
+        visible={hasStarted}
+        activeTrack={activeTrack}
+        isPlaying={isPlaying}
+        volume={volume}
+        onTogglePlay={toggleActive}
+        onVolumeChange={setVolume}
+      />
 
       <footer className="site-footer">
         <span>For Savitha, with all my love</span>

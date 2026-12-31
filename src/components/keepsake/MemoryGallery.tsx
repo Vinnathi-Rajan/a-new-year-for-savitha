@@ -132,7 +132,11 @@ export function MemoryGallery() {
       </div>
 
       <div className="gallery-footer">
-        <p>{showAll ? "All 30 little places for your memories" : "A first glimpse — 9 of 30 memory slots"}</p>
+        <p>
+          {showAll
+            ? `All ${memories.length} cherished memories`
+            : `A first glimpse — 9 of ${memories.length} memories`}
+        </p>
         <button
           type="button"
           className="button-quiet"
@@ -140,7 +144,7 @@ export function MemoryGallery() {
           aria-expanded={showAll}
           aria-controls="memory-grid"
         >
-          {showAll ? "Show fewer memories" : "Show all 30 memories"}
+          {showAll ? "Show fewer memories" : `Show all ${memories.length} memories`}
           <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
@@ -199,7 +203,7 @@ export function MemoryGallery() {
             </div>
             <div className="lightbox-footer">
               <p>
-                Memory {String(selectedIndex + 1).padStart(2, "0")} <span>of {memories.length}</span>
+                {selectedIndex + 1} <span>/ {memories.length}</span>
               </p>
               <p className="lightbox-help">Use ← → to browse · Esc to close</p>
             </div>

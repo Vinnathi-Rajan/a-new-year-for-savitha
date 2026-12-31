@@ -1,31 +1,25 @@
 /**
  * Central media manifest for Savitha's keepsake.
  *
- * Photos: replace `src: null` with a public URL such as
- * `/media/memories/01.jpg`, or with a Lovable CDN asset URL. The supplied
- * archive was not available in this project, so all 30 slots intentionally
- * remain neutral placeholders. Slots 01–28 are ready for the original photos;
- * slots 29–30 are ready for two more memories.
- *
- * Audio: replace each `src: null` with a compatible public audio URL. Keep
- * `fileName` as the original upload name so the mapping stays easy to find.
- * No audio is invented or bundled here.
+ * Photos: 27 memories in `/media/memories/01.jpg` through `27.jpg`.
+ * Audio: wishes track (`/media/audio/wishes-track.m4a`) and
+ * gallery track (`/media/audio/gallery-song.mp3`).
  */
 
 export type AudioTrackId = "wishes" | "gallery";
 
 export interface AudioTrack {
-  src: string | null;
+  src: string;
   fileName: string;
 }
 
 export const audioTracks: Record<AudioTrackId, AudioTrack> = {
   wishes: {
-    src: null,
+    src: "/media/audio/wishes-track.m4a",
     fileName: "midiiii.mp3.mp4",
   },
   gallery: {
-    src: null,
+    src: "/media/audio/gallery-song.mp3",
     fileName: "gallery song.mpeg",
   },
 };
@@ -33,19 +27,19 @@ export const audioTracks: Record<AudioTrackId, AudioTrack> = {
 export interface Memory {
   id: number;
   fileName: string;
-  src: string | null;
+  src: string;
   ratio: string;
 }
 
 const memoryRatios = ["4 / 5", "1 / 1", "4 / 3", "3 / 4", "4 / 5", "1 / 1"] as const;
 
-export const memories: Memory[] = Array.from({ length: 30 }, (_, index) => {
+export const memories: Memory[] = Array.from({ length: 27 }, (_, index) => {
   const number = String(index + 1).padStart(2, "0");
 
   return {
     id: index + 1,
     fileName: `${number}.jpg`,
-    src: null,
+    src: `/media/memories/${number}.jpg`,
     ratio: memoryRatios[index % memoryRatios.length] ?? "4 / 5",
   };
 });
