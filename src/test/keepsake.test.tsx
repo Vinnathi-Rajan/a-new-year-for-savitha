@@ -43,13 +43,14 @@ describe("MemoryGallery", () => {
     container.remove();
   });
 
-  it("displays 27 memories and shows 1 / 27 in the lightbox", () => {
+  it("displays all 27 scrapbook memories and shows 1 / 27 in the lightbox", () => {
     act(() => {
       root.render(<MemoryGallery />);
     });
 
-    expect(container.textContent).toContain("A first glimpse — 9 of 27 memories");
-    expect(container.textContent).toContain("Show all 27 memories");
+    const cards = container.querySelectorAll("#memory-grid .memory-card");
+    expect(cards).toHaveLength(27);
+    expect(container.querySelector(".slideshow-stage")).toBeNull();
 
     const firstCard = container.querySelector('button[aria-label="Open memory 01"]') as HTMLButtonElement;
     expect(firstCard).toBeTruthy();
@@ -83,6 +84,7 @@ describe("useKeepsakeAudio", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     observerCallback = null;
+    window.sessionStorage.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -110,19 +112,20 @@ describe("useKeepsakeAudio", () => {
 
   function AudioHarness() {
     const galleryRef = useRef<HTMLElement>(null);
-    const { activeTrack, isPlaying, registerPlayer, toggleTrack, pauseAll } = useKeepsakeAudio({
-      gallerySectionRef: galleryRef,
-    });
+    const { activeTrack, isPlaying, autoplayBlocked, registerPlayer, toggleActive, pauseAll } =
+      useKeepsakeAudio({
+        gallerySectionRef: galleryRef,
+      });
 
     return (
       <div>
         <span data-testid="state">
-          {activeTrack}:{isPlaying ? "playing" : "paused"}
+          {activeTrack}:{isPlaying ? "playing" : "paused"}:{autoplayBlocked ? "blocked" : "ok"}
         </span>
         <audio ref={(el) => registerPlayer("wishes", el)} />
         <audio ref={(el) => registerPlayer("gallery", el)} />
-        <button type="button" data-testid="toggle-wishes" onClick={() => toggleTrack("wishes")}>
-          Toggle Wishes
+        <button type="button" data-testid="toggle-active" onClick={toggleActive}>
+          Toggle Active
         </button>
         <button type="button" data-testid="pause-all" onClick={pauseAll}>
           Pause All
@@ -132,7 +135,7 @@ describe("useKeepsakeAudio", () => {
     );
   }
 
-  it("coordinates wishes and gallery audio on scroll and respects manual pause", async () => {
+  it("autoplays on load, switches on scroll, and remembers manual OFF in session", async () => {
     const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
       this: HTMLMediaElement,
     ) {
@@ -145,32 +148,16 @@ describe("useKeepsakeAudio", () => {
       Object.defineProperty(this, "paused", { configurable: true, value: true });
     });
 
-    act(() => {
+    await act(async () => {
       root.render(<AudioHarness />);
     });
 
     const stateEl = container.querySelector('[data-testid="state"]') as HTMLElement;
-    const toggleWishesBtn = container.querySelector('[data-testid="toggle-wishes"]') as HTMLButtonElement;
+    const toggleBtn = container.querySelector('[data-testid="toggle-active"]') as HTMLButtonElement;
     const pauseAllBtn = container.querySelector('[data-testid="pause-all"]') as HTMLButtonElement;
 
-    expect(stateEl.textContent).toBe("wishes:paused");
-
-    // Scrolling into gallery before user presses play does NOT start audio
-    act(() => {
-      observerCallback?.([{ isIntersecting: true } as IntersectionObserverEntry]);
-      vi.advanceTimersByTime(150);
-    });
-    expect(playSpy).not.toHaveBeenCalled();
-
-    // Scroll back out, then user presses Play on wishes
-    act(() => {
-      observerCallback?.([{ isIntersecting: false } as IntersectionObserverEntry]);
-      vi.advanceTimersByTime(150);
-    });
-
-    await act(async () => {
-      toggleWishesBtn.click();
-    });
+    // Autoplays wishes track on mount
+    expect(stateEl.textContent).toBe("wishes:playing:ok");
     expect(playSpy).toHaveBeenCalledTimes(1);
 
     // Scroll into gallery -> pauses wishes, plays gallery
@@ -178,7 +165,7 @@ describe("useKeepsakeAudio", () => {
       observerCallback?.([{ isIntersecting: true } as IntersectionObserverEntry]);
       vi.advanceTimersByTime(150);
     });
-    expect(stateEl.textContent).toBe("gallery:playing");
+    expect(stateEl.textContent).toBe("gallery:playing:ok");
     expect(playSpy).toHaveBeenCalledTimes(2);
 
     // Scroll out of gallery -> pauses gallery, resumes wishes
@@ -186,14 +173,15 @@ describe("useKeepsakeAudio", () => {
       observerCallback?.([{ isIntersecting: false } as IntersectionObserverEntry]);
       vi.advanceTimersByTime(150);
     });
-    expect(stateEl.textContent).toBe("wishes:playing");
+    expect(stateEl.textContent).toBe("wishes:playing:ok");
     expect(playSpy).toHaveBeenCalledTimes(3);
 
-    // Manual pause -> scrolling into gallery must NOT restart audio
+    // Manual pause -> stops immediately, persists OFF in sessionStorage, and scroll does NOT restart
     act(() => {
       pauseAllBtn.click();
     });
-    expect(stateEl.textContent).toBe("wishes:paused");
+    expect(stateEl.textContent).toBe("wishes:paused:ok");
+    expect(window.sessionStorage.getItem("keepsake-audio-enabled")).toBe("false");
 
     const playCallsBeforeScroll = playSpy.mock.calls.length;
     await act(async () => {
@@ -203,7 +191,42 @@ describe("useKeepsakeAudio", () => {
     expect(playSpy).toHaveBeenCalledTimes(playCallsBeforeScroll);
     expect(pauseSpy).toHaveBeenCalled();
 
+    // Clicking Play resumes and persists ON
+    await act(async () => {
+      toggleBtn.click();
+    });
+    expect(stateEl.textContent).toBe("gallery:playing:ok");
+    expect(window.sessionStorage.getItem("keepsake-audio-enabled")).toBe("true");
+
     playSpy.mockRestore();
     pauseSpy.mockRestore();
+  });
+
+  it("shows autoplay-blocked state and starts on user interaction when browser blocks autoplay", async () => {
+    let allowPlay = false;
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      if (!allowPlay) {
+        return Promise.reject(new DOMException("Autoplay blocked", "NotAllowedError"));
+      }
+      Object.defineProperty(this, "paused", { configurable: true, value: false });
+      return Promise.resolve();
+    });
+
+    await act(async () => {
+      root.render(<AudioHarness />);
+    });
+
+    const stateEl = container.querySelector('[data-testid="state"]') as HTMLElement;
+    expect(stateEl.textContent).toBe("wishes:paused:blocked");
+
+    allowPlay = true;
+    await act(async () => {
+      window.dispatchEvent(new Event("pointerdown"));
+    });
+    expect(stateEl.textContent).toBe("wishes:playing:ok");
+
+    playSpy.mockRestore();
   });
 });

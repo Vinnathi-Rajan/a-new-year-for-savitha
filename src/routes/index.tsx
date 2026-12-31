@@ -71,7 +71,7 @@ function Index() {
   const {
     activeTrack,
     isPlaying,
-    hasStarted,
+    autoplayBlocked,
     volume,
     errors,
     registerPlayer,
@@ -361,9 +361,9 @@ function Index() {
       </main>
 
       <FloatingAudioBar
-        visible={hasStarted}
         activeTrack={activeTrack}
         isPlaying={isPlaying}
+        autoplayBlocked={autoplayBlocked}
         volume={volume}
         onTogglePlay={toggleActive}
         onVolumeChange={setVolume}

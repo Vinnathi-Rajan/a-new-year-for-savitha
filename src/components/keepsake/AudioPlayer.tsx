@@ -153,59 +153,70 @@ export function AudioPlayer({
 }
 
 interface FloatingAudioBarProps {
-  visible: boolean;
   activeTrack: AudioTrackId;
   isPlaying: boolean;
+  autoplayBlocked: boolean;
   volume: number;
   onTogglePlay: () => void;
   onVolumeChange: (volume: number) => void;
 }
 
 export function FloatingAudioBar({
-  visible,
   activeTrack,
   isPlaying,
+  autoplayBlocked,
   volume,
   onTogglePlay,
   onVolumeChange,
 }: FloatingAudioBarProps) {
-  if (!visible) return null;
-
-  const trackLabel = activeTrack === "gallery" ? "Gallery song" : "Letter music";
+  const trackLabel = activeTrack === "gallery" ? "Gallery song" : "A little music for this";
 
   return (
-    <aside className="floating-audio-bar" aria-label="Background music controls">
-      <button
-        type="button"
-        className="floating-audio-play"
-        onClick={onTogglePlay}
-        aria-label={isPlaying ? `Pause ${trackLabel}` : `Resume ${trackLabel}`}
-      >
-        {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-      </button>
-      <div className="floating-audio-meta">
-        <span className="floating-audio-kicker">{isPlaying ? "Now playing" : "Paused"}</span>
-        <span className="floating-audio-title">{trackLabel}</span>
-      </div>
-      <div className="floating-audio-volume">
+    <div className="floating-audio-wrap">
+      {autoplayBlocked && !isPlaying ? (
         <button
           type="button"
-          className="audio-mute-btn"
-          onClick={() => onVolumeChange(volume > 0 ? 0 : 0.75)}
-          aria-label={volume === 0 ? "Unmute music" : "Mute music"}
+          className="floating-audio-prompt"
+          onClick={onTogglePlay}
         >
-          {volume === 0 ? <VolumeX size={14} strokeWidth={1.5} aria-hidden="true" /> : <Volume2 size={14} strokeWidth={1.5} aria-hidden="true" />}
+          Tap to enjoy a little music 🎵
         </button>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={volume}
-          onChange={(event) => onVolumeChange(Number(event.target.value))}
-          aria-label="Music volume"
-        />
-      </div>
-    </aside>
+      ) : null}
+      <aside className="floating-audio-bar" aria-label="Background music controls">
+        <button
+          type="button"
+          className="floating-audio-play"
+          onClick={onTogglePlay}
+          aria-label={isPlaying ? `Pause ${trackLabel}` : `Play ${trackLabel}`}
+        >
+          {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+        </button>
+        <div className="floating-audio-meta">
+          <span className="floating-audio-kicker">
+            {isPlaying ? "Now playing" : autoplayBlocked ? "Ready" : "Paused"}
+          </span>
+          <span className="floating-audio-title">{trackLabel}</span>
+        </div>
+        <div className="floating-audio-volume">
+          <button
+            type="button"
+            className="audio-mute-btn"
+            onClick={() => onVolumeChange(volume > 0 ? 0 : 0.45)}
+            aria-label={volume === 0 ? "Unmute music" : "Mute music"}
+          >
+            {volume === 0 ? <VolumeX size={14} strokeWidth={1.5} aria-hidden="true" /> : <Volume2 size={14} strokeWidth={1.5} aria-hidden="true" />}
+          </button>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={volume}
+            onChange={(event) => onVolumeChange(Number(event.target.value))}
+            aria-label="Music volume"
+          />
+        </div>
+      </aside>
+    </div>
   );
 }
